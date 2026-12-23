@@ -2,6 +2,11 @@
 
 All notable changes to DBT Lens are listed here. Versions follow [semantic versioning](https://semver.org).
 
+## Unreleased
+
+- Clicking a node in the lineage graph no longer logs "Read access is allowed from inside read-action
+  only" on 2026.x IDEs. The target is now resolved in a background read action before navigating.
+
 ## 1.0.4 — Cleaner lineage and documentation
 
 - Saved output no longer reports every resource as changed. dbt strips a file's final newline when it

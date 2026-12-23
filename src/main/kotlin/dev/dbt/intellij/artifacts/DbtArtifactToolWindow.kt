@@ -509,8 +509,22 @@ class DbtArtifactPanel(private val project: Project) : JPanel(BorderLayout()), D
     private fun navigate(id: String) {
         val node = snapshot.nodes[id] ?: return
         val active = file ?: return
-        val psi = PsiManager.getInstance(project).findFile(active) ?: return
-        val target = service.file(psi, node) ?: return
+        background(ProgressIndicatorBase()) {
+            val (target, offset) =
+                ReadAction.nonBlocking<Pair<VirtualFile, Int>?> { location(active, node) }
+                    .expireWith(this)
+                    .expireWhen { project.isDisposed || !active.isValid }
+                    .executeSynchronously() ?: return@background
+            ApplicationManager.getApplication().invokeLater {
+                if (disposed || project.isDisposed || !target.isValid) return@invokeLater
+                OpenFileDescriptor(project, target, offset).navigate(true)
+            }
+        }
+    }
+
+    private fun location(active: VirtualFile, node: ArtifactNode): Pair<VirtualFile, Int>? {
+        val psi = PsiManager.getInstance(project).findFile(active) ?: return null
+        val target = service.file(psi, node) ?: return null
         val targetPsi = PsiManager.getInstance(project).findFile(target)
         val resourceCall =
             when (node.kind) {
@@ -540,7 +554,7 @@ class DbtArtifactPanel(private val project: Project) : JPanel(BorderLayout()), D
                         }
                         ?.textOffset
                 } ?: 0
-        OpenFileDescriptor(project, target, offset).navigate(true)
+        return target to offset
     }
 
     override fun dispose() {
